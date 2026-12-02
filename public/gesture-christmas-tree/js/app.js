@@ -3,11 +3,11 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { GestureController } from './gestures.js?v=11';
+import { GestureController } from './gestures.js?v=12';
 import {
   createDefaultPhotoItems,
   loadFolderPhotoItems,
-} from './photos.js?v=11';
+} from './photos.js?v=12';
 
 // --- DOM Elements ---
 const container = document.getElementById('canvas-container');
@@ -513,6 +513,18 @@ loadFolderPhotoItems((folderItems) => {
   if (folderItems.length > 0) {
     rebuildPhotoCards(folderItems);
   }
+}).then(() => {
+  // Warm browser cache for MediaPipe Hands assets in background after photos finish
+  const base = new URL('../vendor/mediapipe-hands/', import.meta.url).href;
+  const files = [
+    'hands.binarypb',
+    'hands_solution_packed_assets_loader.js',
+    'hands_solution_packed_assets.data',
+    'hands_solution_simd_wasm_bin.js',
+    'hands_solution_simd_wasm_bin.wasm',
+    'hand_landmark_lite.tflite',
+  ];
+  files.forEach((f) => fetch(`${base}${f}`).catch(() => {}));
 });
 
 // --- State Machine ---

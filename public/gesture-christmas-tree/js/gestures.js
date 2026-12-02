@@ -84,7 +84,7 @@ export class GestureController {
     if (this.onCameraReady) this.onCameraReady();
 
     if (!this.hands) {
-      this.onStatus('正在加载本地 AI 手势模型 (首次约需几秒)...');
+      this.onStatus('正在下载手势模型 (首次约12MB，请稍候)...');
       const HandsCtor = window.Hands;
       if (!HandsCtor) {
         throw new Error('本地 MediaPipe Hands 脚本未加载成功');
@@ -103,7 +103,7 @@ export class GestureController {
         await Promise.race([
           hands.initialize(),
           new Promise((_, reject) =>
-            setTimeout(() => reject(new Error('模型文件加载超时，请检查网络后重试')), 30000)
+            setTimeout(() => reject(new Error('模型文件加载超时，请检查网络后重试')), 120000)
           ),
         ]);
         this.hands = hands;
