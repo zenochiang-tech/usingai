@@ -3,11 +3,11 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { GestureController } from './gestures.js?v=9';
+import { GestureController } from './gestures.js?v=10';
 import {
   createDefaultPhotoItems,
   loadFolderPhotoItems,
-} from './photos.js?v=9';
+} from './photos.js?v=10';
 
 // --- DOM Elements ---
 const container = document.getElementById('canvas-container');
@@ -508,8 +508,8 @@ function rebuildPhotoCards(items) {
 
 rebuildPhotoCards(createDefaultPhotoItems());
 
-// Load photos from ./img/ folder automatically
-loadFolderPhotoItems().then((folderItems) => {
+// Load photos from ./img/ folder automatically (progressive batch update)
+loadFolderPhotoItems((folderItems) => {
   if (folderItems.length > 0) {
     rebuildPhotoCards(folderItems);
   }

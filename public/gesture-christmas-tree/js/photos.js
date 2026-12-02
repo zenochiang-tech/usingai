@@ -288,12 +288,14 @@ async function compressImageToBlob(bitmap) {
 const IMAGE_EXT_RE = /\.(jpe?g|png|webp|gif|bmp|avif)$/i;
 
 /**
- * Scan ./img/list.json (or fallback to directory listing) and load all images.
+ * Scan ./img/list.json (or fallback to directory listing) and load all images in parallel batches.
  */
-export async function loadFolderPhotoItems() {
+export async function loadFolderPhotoItems(onBatch) {
   try {
+    const imgBaseUrl = new URL('../img/', import.meta.url).href;
+    const listUrl = new URL(`../img/list.json?t=${Date.now()}`, import.meta.url).href;
     let imageHrefs = [];
-    const listRes = await fetch(`./img/list.json?t=${Date.now()}`);
+    const listRes = await fetch(listUrl);
     if (listRes.ok) {
       const list = await listRes.json();
       if (Array.isArray(list)) {
@@ -304,7 +306,7 @@ export async function loadFolderPhotoItems() {
     }
 
     if (imageHrefs.length === 0) {
-      const res = await fetch(`./img/?t=${Date.now()}`);
+      const res = await fetch(`${imgBaseUrl}?t=${Date.now()}`);
       if (!res.ok) return [];
       const html = await res.text();
       const doc = new DOMParser().parseFromString(html, 'text/html');
@@ -318,35 +320,62 @@ export async function loadFolderPhotoItems() {
       }
     }
 
+    if (imageHrefs.length === 0) return [];
+
     const items = [];
-    for (const href of imageHrefs) {
-      try {
-        const url = new URL(href, new URL('./img/', window.location.href)).href;
-        const imgRes = await fetch(url);
-        if (!imgRes.ok) continue;
-        const blob = await imgRes.blob();
-        const bitmap = await createImageBitmap(blob);
+    const CONCURRENCY = 6;
+    let nextIdx = 0;
+    let firstEmitted = false;
 
-        const decodedName = decodeURIComponent(href.split('/').pop() || '');
-        const caption = decodedName.replace(/\.[^.]+$/, '').slice(0, 24) || 'Holiday Memory';
+    async function worker() {
+      while (nextIdx < imageHrefs.length) {
+        const idx = nextIdx++;
+        const href = imageHrefs[idx];
+        try {
+          const url = new URL(href, imgBaseUrl).href;
+          const imgRes = await fetch(url);
+          if (!imgRes.ok) continue;
+          const blob = await imgRes.blob();
+          const bitmap = await createImageBitmap(blob);
 
-        const texture = renderPolaroidCanvas(
-          (ctx, x, y, w, h) => drawBitmapCover(ctx, bitmap, x, y, w, h),
-          caption
-        );
-        bitmap.close();
+          const decodedName = decodeURIComponent(href.split('/').pop() || '');
+          const caption = decodedName.replace(/\.[^.]+$/, '').slice(0, 24) || 'Holiday Memory';
 
-        items.push({
-          id: `folder-${decodedName}`,
-          caption,
-          texture,
-          isUser: true,
-        });
-      } catch (err) {
-        console.warn('Failed to load image from img folder:', href, err);
+          const texture = renderPolaroidCanvas(
+            (ctx, x, y, w, h) => drawBitmapCover(ctx, bitmap, x, y, w, h),
+            caption
+          );
+          bitmap.close();
+
+          items[idx] = {
+            id: `folder-${decodedName}`,
+            caption,
+            texture,
+            isUser: true,
+          };
+
+          const loadedCount = items.filter(Boolean).length;
+          if (!firstEmitted && loadedCount >= Math.min(8, imageHrefs.length)) {
+            firstEmitted = true;
+            if (typeof onBatch === 'function') {
+              onBatch(items.filter(Boolean));
+            }
+          }
+        } catch (err) {
+          console.warn('Failed to load image from img folder:', href, err);
+        }
       }
     }
-    return items;
+
+    await Promise.all(
+      Array.from({ length: Math.min(CONCURRENCY, imageHrefs.length) }, () => worker())
+    );
+
+    const finalItems = items.filter(Boolean);
+    if (typeof onBatch === 'function' && finalItems.length > 0) {
+      onBatch(finalItems);
+    }
+    return finalItems;
   } catch (err) {
     console.warn('Failed to scan ./img/ folder:', err);
     return [];

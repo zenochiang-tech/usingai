@@ -89,17 +89,36 @@ export class GestureController {
       if (!HandsCtor) {
         throw new Error('本地 MediaPipe Hands 脚本未加载成功');
       }
-      this.hands = new HandsCtor({
-        locateFile: (file) => `./vendor/@mediapipe/hands/${file}`,
+      const hands = new HandsCtor({
+        locateFile: (file) => new URL(`../vendor/mediapipe-hands/${file}`, import.meta.url).href,
       });
-      this.hands.setOptions({
+      hands.setOptions({
         maxNumHands: 1,
         modelComplexity: 1,
         minDetectionConfidence: 0.55,
         minTrackingConfidence: 0.55,
       });
-      this.hands.onResults(this.handleResults);
-      await this.hands.initialize();
+      hands.onResults(this.handleResults);
+      try {
+        await hands.initialize();
+        this.hands = hands;
+      } catch (initErr) {
+        console.warn('MediaPipe modelComplexity=1 init failed, retrying lite model:', initErr);
+        try {
+          hands.setOptions({
+            maxNumHands: 1,
+            modelComplexity: 0,
+            minDetectionConfidence: 0.55,
+            minTrackingConfidence: 0.55,
+          });
+          await hands.initialize();
+          this.hands = hands;
+        } catch (liteErr) {
+          console.error('MediaPipe Hands initialize failed:', liteErr);
+          const detail = liteErr?.message || String(liteErr || '未知错误');
+          throw new Error(`手势模型初始化失败 (${detail})`);
+        }
+      }
     }
 
     this.running = true;
