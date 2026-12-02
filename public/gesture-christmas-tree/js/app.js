@@ -3,11 +3,11 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { GestureController } from './gestures.js?v=12';
+import { GestureController } from './gestures.js?v=13';
 import {
   createDefaultPhotoItems,
   loadFolderPhotoItems,
-} from './photos.js?v=12';
+} from './photos.js?v=13';
 
 // --- DOM Elements ---
 const container = document.getElementById('canvas-container');
@@ -23,22 +23,136 @@ const detectedLabel = document.getElementById('detected-gesture-label');
 const photoCaptionEl = document.getElementById('photo-caption');
 const photoCaptionText = document.getElementById('photo-caption-text');
 
-// --- Audio Chime Helper (Web Audio API) ---
+// --- Audio Chime & Music-Box BGM Helper (Web Audio API) ---
 class HolidayChime {
   constructor() {
     this.enabled = false;
     this.ctx = null;
+    this.bgmGain = null;
+    this.bgmTimer = null;
+    this.stepIndex = 0;
+
+    // Gentle music-box arrangement: "Jingle Bells" + "We Wish You a Merry Christmas" (freq Hz, beats)
+    const N = {
+      C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392.00, A4: 440.00, B4: 493.88,
+      C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99, A5: 880.00,
+    };
+    this.melody = [
+      // Jingle Bells chorus
+      [N.E5, 1, N.C4], [N.E5, 1, 0], [N.E5, 2, N.G4],
+      [N.E5, 1, N.C4], [N.E5, 1, 0], [N.E5, 2, N.G4],
+      [N.E5, 1, N.C4], [N.G5, 1, 0], [N.C5, 1.5, N.G4], [N.D5, 0.5, 0], [N.E5, 4, N.C4],
+      [N.F5, 1, N.F4], [N.F5, 1, 0], [N.F5, 1.5, N.A4], [N.F5, 0.5, 0],
+      [N.F5, 1, N.C4], [N.E5, 1, 0], [N.E5, 1, N.G4], [N.E5, 0.5, 0], [N.E5, 0.5, 0],
+      [N.E5, 1, N.G4], [N.D5, 1, 0], [N.D5, 1, N.B4], [N.E5, 1, 0], [N.D5, 2, N.G4], [N.G5, 2, 0],
+      [N.E5, 1, N.C4], [N.E5, 1, 0], [N.E5, 2, N.G4],
+      [N.E5, 1, N.C4], [N.E5, 1, 0], [N.E5, 2, N.G4],
+      [N.E5, 1, N.C4], [N.G5, 1, 0], [N.C5, 1.5, N.G4], [N.D5, 0.5, 0], [N.E5, 4, N.C4],
+      [N.F5, 1, N.F4], [N.F5, 1, 0], [N.F5, 1.5, N.A4], [N.F5, 0.5, 0],
+      [N.F5, 1, N.C4], [N.E5, 1, 0], [N.E5, 1, N.G4], [N.E5, 0.5, 0], [N.E5, 0.5, 0],
+      [N.G5, 1, N.G4], [N.G5, 1, 0], [N.F5, 1, N.B4], [N.D5, 1, 0], [N.C5, 4, N.C4],
+      // We Wish You a Merry Christmas
+      [N.G4, 1, N.C4], [N.C5, 1, N.E4], [N.C5, 0.5, 0], [N.D5, 0.5, 0], [N.C5, 0.5, 0], [N.B4, 0.5, 0],
+      [N.A4, 1, N.F4], [N.A4, 1, 0], [N.A4, 1, N.C4],
+      [N.D5, 1, N.G4], [N.D5, 0.5, 0], [N.E5, 0.5, 0], [N.D5, 0.5, 0], [N.C5, 0.5, 0],
+      [N.B4, 1, N.G4], [N.G4, 1, 0], [N.G4, 1, 0],
+      [N.E5, 1, N.C4], [N.E5, 0.5, 0], [N.F5, 0.5, 0], [N.E5, 0.5, 0], [N.D5, 0.5, 0],
+      [N.C5, 1, N.A4], [N.A4, 1, 0], [N.G4, 0.5, 0], [N.G4, 0.5, 0],
+      [N.A4, 1, N.F4], [N.D5, 1, N.G4], [N.B4, 1, 0], [N.C5, 3, N.C4],
+    ];
+    this.beatMs = 360;
   }
 
   toggle() {
     this.enabled = !this.enabled;
-    if (this.enabled && !this.ctx) {
-      this.ctx = new (window.AudioContext || window.webkitAudioContext)();
-    }
-    if (this.ctx && this.ctx.state === 'suspended') {
-      this.ctx.resume();
+    if (this.enabled) {
+      if (!this.ctx) {
+        this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (this.ctx.state === 'suspended') {
+        this.ctx.resume();
+      }
+      this.startBgm();
+    } else {
+      this.stopBgm();
     }
     return this.enabled;
+  }
+
+  playMusicBoxNote(freq, durationSec, volume = 0.045) {
+    if (!this.enabled || !this.ctx || !this.bgmGain || !freq) return;
+    const now = this.ctx.currentTime;
+
+    // Fundamental sine + soft bell harmonic overtone (2x)
+    const osc1 = this.ctx.createOscillator();
+    const osc2 = this.ctx.createOscillator();
+    const noteGain = this.ctx.createGain();
+
+    osc1.type = 'sine';
+    osc1.frequency.setValueAtTime(freq, now);
+    osc2.type = 'triangle';
+    osc2.frequency.setValueAtTime(freq * 2, now);
+
+    const overtoneGain = this.ctx.createGain();
+    overtoneGain.gain.setValueAtTime(0.18, now);
+
+    noteGain.gain.setValueAtTime(0.0001, now);
+    noteGain.gain.exponentialRampToValueAtTime(volume, now + 0.015);
+    noteGain.gain.exponentialRampToValueAtTime(0.0001, now + Math.max(durationSec * 1.4, 0.55));
+
+    osc1.connect(noteGain);
+    osc2.connect(overtoneGain);
+    overtoneGain.connect(noteGain);
+    noteGain.connect(this.bgmGain);
+
+    const stopAt = now + Math.max(durationSec * 1.45, 0.6);
+    osc1.start(now);
+    osc2.start(now);
+    osc1.stop(stopAt);
+    osc2.stop(stopAt);
+  }
+
+  startBgm() {
+    if (!this.ctx) return;
+    if (this.bgmGain) {
+      try { this.bgmGain.disconnect(); } catch {}
+    }
+    this.bgmGain = this.ctx.createGain();
+    this.bgmGain.gain.setValueAtTime(1.0, this.ctx.currentTime);
+    this.bgmGain.connect(this.ctx.destination);
+
+    if (this.bgmTimer) {
+      clearTimeout(this.bgmTimer);
+      this.bgmTimer = null;
+    }
+
+    const scheduleNext = () => {
+      if (!this.enabled) return;
+      const [melodyFreq, beats, bassFreq] = this.melody[this.stepIndex];
+      const durSec = (beats * this.beatMs) / 1000;
+      this.playMusicBoxNote(melodyFreq, durSec, 0.042);
+      if (bassFreq) {
+        this.playMusicBoxNote(bassFreq, durSec * 1.6, 0.022);
+      }
+      this.stepIndex = (this.stepIndex + 1) % this.melody.length;
+      this.bgmTimer = setTimeout(scheduleNext, beats * this.beatMs);
+    };
+
+    scheduleNext();
+  }
+
+  stopBgm() {
+    if (this.bgmTimer) {
+      clearTimeout(this.bgmTimer);
+      this.bgmTimer = null;
+    }
+    if (this.bgmGain && this.ctx) {
+      try {
+        this.bgmGain.gain.setValueAtTime(0.0001, this.ctx.currentTime);
+        this.bgmGain.disconnect();
+      } catch {}
+      this.bgmGain = null;
+    }
   }
 
   playNotes(freqs = [523.25, 659.25, 783.99]) {
@@ -50,7 +164,7 @@ class HolidayChime {
       osc.type = 'sine';
       osc.frequency.setValueAtTime(f, now + idx * 0.06);
       gain.gain.setValueAtTime(0.0001, now + idx * 0.06);
-      gain.gain.exponentialRampToValueAtTime(0.06, now + idx * 0.06 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.055, now + idx * 0.06 + 0.02);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.06 + 0.7);
       osc.connect(gain);
       gain.connect(this.ctx.destination);
