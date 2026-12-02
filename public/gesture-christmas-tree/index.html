@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>✨ 魔法手势粒子圣诞树 | Gesture Particle Christmas Tree</title>
+  <link rel="stylesheet" href="style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/build/three.module.js",
+        "three/addons/": "./vendor/three/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- 3D WebGL Canvas -->
+  <div id="canvas-container"></div>
+
+  <!-- Top Right Controls -->
+  <header class="hud-top hud-top-right">
+    <div class="top-actions">
+      <button id="btn-toggle-state" class="btn btn-gold" title="点击或按空格键切换聚拢/散开">
+        ✨ 散开星空
+      </button>
+
+      <button id="btn-camera" class="btn btn-primary">
+        🖐️ 开启手势控制
+      </button>
+
+      <button id="btn-sound" class="btn btn-icon" title="开启/关闭节日音效" aria-label="音效开关">
+        🔇
+      </button>
+    </div>
+  </header>
+
+  <!-- Webcam Preview & Hand Skeleton (Bottom Right) -->
+  <div class="webcam-panel hidden" id="webcam-panel">
+    <div class="webcam-header">
+      <span id="detected-gesture-label">等待识别手势...</span>
+      <button id="btn-close-cam" class="close-cam" title="关闭摄像头">✕</button>
+    </div>
+    <div class="webcam-viewport">
+      <video id="webcam-video" autoplay playsinline muted></video>
+      <canvas id="hand-overlay"></canvas>
+    </div>
+  </div>
+
+  <!-- Photo Focus Caption Toast -->
+  <div class="photo-caption hidden" id="photo-caption">
+    <span id="photo-caption-text">Warm Winter Memories</span>
+    <span class="photo-caption-sub">松开捏合或点击屏幕返回</span>
+  </div>
+
+  <!-- Loading Overlay -->
+  <div id="loading-overlay" class="loading-overlay">
+    <div class="loader-ring"></div>
+    <p>正在点亮圣诞树粒子...</p>
+  </div>
+
+  <script src="./vendor/@mediapipe/hands/hands.js"></script>
+  <script type="module" src="js/app.js?v=9"></script>
+</body>
+</html>

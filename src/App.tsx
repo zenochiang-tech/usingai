@@ -252,6 +252,21 @@ const App: React.FC = () => {
 
           <div className="category-group yijing-section">
             <h2 className="area-title">
+              <span className="title-decor">✨</span>
+              创意互动
+            </h2>
+            <a href="/gesture-christmas-tree/index.html" target="_blank" rel="noopener noreferrer" className="yijing-card xmas-card">
+              <div className="yijing-icon xmas-icon-glow">🎄</div>
+              <div className="yijing-info">
+                <h4>魔法手势圣诞树</h4>
+                <p>3D 粒子 · MediaPipe 手势互动</p>
+              </div>
+              <span className="yijing-arrow">体验 »</span>
+            </a>
+          </div>
+
+          <div className="category-group yijing-section">
+            <h2 className="area-title">
               <span className="title-decor">☯</span>
               经典学研
             </h2>

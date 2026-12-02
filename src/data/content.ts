@@ -111,5 +111,15 @@ export const TOOLS: AITool[] = [
     description: 'UsingAI 专有邮箱系统与通讯服务。',
     category: '通讯与服务',
     isFree: true
+  },
+  {
+    id: 'gesture-christmas-tree',
+    name: '魔法手势圣诞树',
+    tagline: '3D 粒子 · 手势控制星空',
+    icon: '🎄',
+    url: '/gesture-christmas-tree/index.html',
+    description: '基于 Three.js 与 MediaPipe 的实时手势互动 3D 粒子圣诞树与照片墙。',
+    category: '创意互动',
+    isFree: true
   }
 ];
