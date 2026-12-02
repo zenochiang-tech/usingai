@@ -3,11 +3,11 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { GestureController } from './gestures.js?v=10';
+import { GestureController } from './gestures.js?v=11';
 import {
   createDefaultPhotoItems,
   loadFolderPhotoItems,
-} from './photos.js?v=10';
+} from './photos.js?v=11';
 
 // --- DOM Elements ---
 const container = document.getElementById('canvas-container');

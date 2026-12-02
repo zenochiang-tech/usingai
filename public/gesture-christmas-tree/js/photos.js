@@ -325,7 +325,7 @@ export async function loadFolderPhotoItems(onBatch) {
     const items = [];
     const CONCURRENCY = 6;
     let nextIdx = 0;
-    let firstEmitted = false;
+    let lastEmittedCount = 0;
 
     async function worker() {
       while (nextIdx < imageHrefs.length) {
@@ -355,8 +355,8 @@ export async function loadFolderPhotoItems(onBatch) {
           };
 
           const loadedCount = items.filter(Boolean).length;
-          if (!firstEmitted && loadedCount >= Math.min(8, imageHrefs.length)) {
-            firstEmitted = true;
+          if (loadedCount - lastEmittedCount >= 12) {
+            lastEmittedCount = loadedCount;
             if (typeof onBatch === 'function') {
               onBatch(items.filter(Boolean));
             }
